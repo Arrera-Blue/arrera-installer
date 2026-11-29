@@ -17,7 +17,7 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
 
 ## 2. Modifications à effectuer dans `arrera-installer`
 
-### [ ] A. Désactiver la page `finished` native de Calamares (`config/settings*.conf`)
+### [x] A. Désactiver la page `finished` native de Calamares (`config/settings*.conf`)
 - **Fichiers** :
   - [config/settings.conf](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/config/settings.conf)
   - [config/settings-home.conf](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/config/settings-home.conf)
@@ -36,7 +36,7 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
 
 ---
 
-### [ ] B. Créer l'écran graphique de fin d'installation (`kiosk/arrera-finish-dialog.py`)
+### [x] B. Créer l'écran graphique de fin d'installation (`kiosk/arrera-finish-dialog.py`)
 - **Nouveau fichier** : `kiosk/arrera-finish-dialog.py` (installé dans `/usr/bin/arrera-finish-dialog.py` via le `Makefile` et `rpm/arrera-installer.spec`).
 - **Fonctionnement** (exécuté directement dans la session Wayland `cage` par `arrera-session-runner.sh` dès la fermeture de Calamares) :
   1. **Détection automatique du thème et de l'édition** depuis `/etc/calamares/settings.conf` (`branding:` -> `arrera-home` bleu `#3584e4`, `arrera-education` vert émeraude `#21a48c`, `arrera-enterprise` violet `#9141ac`, `arrera-server` noir `#303030`) et chargement du logo correspondant dans `/usr/share/calamares/branding/<edition>/arrera-logo.png`.
@@ -55,7 +55,7 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
 
 ---
 
-### [ ] C. Intégration dans `kiosk/arrera-session-runner.sh` et `kiosk/arrera-installer-kiosk.sh`
+### [x] C. Intégration dans `kiosk/arrera-session-runner.sh` et `kiosk/arrera-installer-kiosk.sh`
 - **Fichier** : [kiosk/arrera-session-runner.sh](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/kiosk/arrera-session-runner.sh)
   - Après `"$CALAMARES_BIN" -d -c /etc/calamares`, lancer `/usr/bin/arrera-finish-dialog.py` tant que l'on est dans `cage`.
 - **Fichier** : [kiosk/arrera-installer-kiosk.sh](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/kiosk/arrera-installer-kiosk.sh)
@@ -66,7 +66,7 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
 
 ---
 
-### [ ] D. Redémarrage systématique à la fin de l'OOBE graphique (`kiosk/arrera-oobe.sh`)
+### [x] D. Redémarrage systématique à la fin de l'OOBE graphique (`kiosk/arrera-oobe.sh`)
 - **Fichier** : [kiosk/arrera-oobe.sh](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/kiosk/arrera-oobe.sh)
 - **Action** :
   - À la fin de l'assistant de premier démarrage (`arrera-blue-lynx`), une fois que l'utilisateur a cliqué sur **« Commencer »**, après la suppression de `arrera-oobe.service` et l'activation de `graphical.target` + `gdm.service` (sur les éditions graphiques `home`, `education`, `enterprise`), déclencher **systématiquement** un redémarrage (`systemctl reboot || reboot`) au lieu d'un simple `systemctl isolate graphical.target`.
@@ -74,7 +74,7 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
 
 ---
 
-### [ ] E. Mise à jour du `Makefile` et de `rpm/arrera-installer.spec`
+### [x] E. Mise à jour du `Makefile` et de `rpm/arrera-installer.spec`
 - **Fichiers** :
   - [Makefile](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/Makefile) : ajouter la validation `python3 -m py_compile kiosk/arrera-finish-dialog.py` dans `validate` et l'installation `install -m 0755 kiosk/arrera-finish-dialog.py $(DESTDIR)$(BINDIR)/arrera-finish-dialog.py` dans `install`.
   - [rpm/arrera-installer.spec](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/rpm/arrera-installer.spec) : ajouter `%{_bindir}/arrera-finish-dialog.py` dans `%files`, supprimer `finished.conf` si retiré, et incrémenter `Release` à `24%{?dist}` (`2026.beta.1-24`).

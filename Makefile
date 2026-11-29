@@ -44,7 +44,9 @@ validate:
 	@bash -n kiosk/arrera-oobe.sh
 	@bash -n build.sh
 	@bash -n debug.sh
+	@bash -n setup-vm.sh
 	@python3 -m py_compile kiosk/arrera-wifi-setup.py
+	@python3 -m py_compile kiosk/arrera-finish-dialog.py
 	@echo "-> Scripts Bash et Python valides."
 	@echo "=== [2/4] Validation des fichiers de configuration Calamares (YAML) ==="
 	@python3 -c "import yaml, glob; \
@@ -90,6 +92,7 @@ install:
 	install -m 0755 kiosk/arrera-postinstall.sh $(DESTDIR)$(BINDIR)/arrera-postinstall.sh
 	install -m 0755 kiosk/arrera-wifi-setup.sh $(DESTDIR)$(BINDIR)/arrera-wifi-setup.sh
 	install -m 0755 kiosk/arrera-wifi-setup.py $(DESTDIR)$(BINDIR)/arrera-wifi-setup.py
+	install -m 0755 kiosk/arrera-finish-dialog.py $(DESTDIR)$(BINDIR)/arrera-finish-dialog.py
 	install -m 0755 kiosk/arrera-session-runner.sh $(DESTDIR)$(BINDIR)/arrera-session-runner.sh
 	install -m 0755 kiosk/arrera-oobe.sh $(DESTDIR)$(BINDIR)/arrera-oobe.sh
 	install -m 0644 kiosk/arrera-kiosk.service $(DESTDIR)$(UNITDIR)/arrera-kiosk.service
@@ -135,8 +138,5 @@ rpm: dist
 	@echo "RPMs générés avec succès dans $(OUTPUT_DIR)/"
 
 clean:
-	@rm -rf $(BUILD_DIR) $(TARBALL) $(OUTPUT_DIR) *.src.rpm *.noarch.rpm
-	@rm -f branding/arrera/generate_mode_images.py
-	@rm -f branding/*/slide1.qml branding/*/slide2.qml branding/*/slide3.qml
-	@rm -rf branding/*/slideshow
+	@rm -rf $(BUILD_DIR) $(TARBALL) $(OUTPUT_DIR) *.src.rpm *.noarch.rpm kiosk/__pycache__
 	@echo "Nettoyage terminé."

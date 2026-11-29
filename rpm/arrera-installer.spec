@@ -1,6 +1,6 @@
 Name:           arrera-installer
 Version:        2026.beta.1
-Release:        23%{?dist}
+Release:        24%{?dist}
 Summary:        Configuration Calamares et session kiosque pour Arrera Linux
 Summary(en):    Calamares installer configuration and kiosk session for Arrera Linux
 
@@ -159,6 +159,7 @@ cp -f %{_sysconfdir}/calamares/settings-enterprise.conf %{_sysconfdir}/calamares
 %{_bindir}/arrera-postinstall.sh
 %{_bindir}/arrera-wifi-setup.sh
 %{_bindir}/arrera-wifi-setup.py
+%{_bindir}/arrera-finish-dialog.py
 %{_bindir}/arrera-session-runner.sh
 %{_bindir}/arrera-oobe.sh
 %{_unitdir}/arrera-kiosk.service
@@ -178,6 +179,12 @@ cp -f %{_sysconfdir}/calamares/settings-enterprise.conf %{_sysconfdir}/calamares
 %{_datadir}/calamares/branding/arrera-enterprise/
 
 %changelog
+* Sun Nov 29 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-24
+- Disable native Calamares finished page and set quit-at-end: true on all editions
+- Add graphical post-install finish screen (arrera-finish-dialog.py) with Reboot, Poweroff, Terminal and Ubuntu-style media removal view
+- Wire arrera-finish-dialog.py into arrera-session-runner.sh and handle /run/arrera-power-action directly in arrera-installer-kiosk.sh
+- Always reboot after graphical OOBE (home, education, enterprise) in arrera-oobe.sh
+
 * Fri Nov 27 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-23
 - Simplify Calamares pipeline on all 4 editions: remove packagechooser@installmode and users module
 - Remove obsolete packagechooser-installmode.conf, shellprocess-postinstall-education.conf and users.conf
