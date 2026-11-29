@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Arrera Linux - Script de lancement en mode DEBUG pour tester l'installateur
-# Installe les dépendances nécessaires, déploie la configuration de l'édition choisie
-# et lance Calamares en mode debug (-d) pour tester les interfaces graphiques.
+# Arrera Linux - Lanceur DEBUG 100 % SÉCURISÉ (Mode Simulation Uniquement)
+#
+# Garanties de sécurité :
+#   - Ne modifie PAS /etc/calamares, /usr/share/calamares ni /usr/bin (dossier /tmp isolé)
+#   - Neutralise TOUS les modules d'exécution système/disque (partition, mount,
+#     unpackfs, fstab, bootloader, localecfg, services-systemd, postinstall, umount)
+#   - Remplace l'étape d'installation par une simulation inoffensive (echo + sleep)
+#   - Lance l'écran de fin (arrera-finish-dialog.py) en mode --demo (aucun reboot/poweroff)
+#   - S'exécute sans privilèges root par défaut (option --root uniquement si besoin
+#     d'afficher la liste des disques dans l'écran de partitionnement, toujours sans écriture)
 # ==============================================================================
 
 set -e
 
-# Couleurs pour le terminal
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -21,106 +27,83 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 echo -e "${BLUE}${BOLD}==========================================================${NC}"
-echo -e "${CYAN}${BOLD}       Arrera Linux - Test & Débogage Installateur        ${NC}"
+echo -e "${CYAN}${BOLD}   Arrera Linux - Mode DEBUG Sécurisé (Sans Action OS)   ${NC}"
 echo -e "${BLUE}${BOLD}==========================================================${NC}"
 
 usage() {
     echo -e "${BOLD}Usage:${NC} $0 [OPTIONS]"
     echo ""
     echo -e "${BOLD}Description:${NC}"
-    echo "  Ce script prépare la machine de test en installant Calamares et"
-    echo "  ses dépendances, déploie l'édition Arrera choisie, puis"
-    echo "  exécute l'installateur en mode debug pour tester les interfaces."
+    echo "  Lance l'installateur Calamares (puis l'écran graphique de fin) depuis"
+    echo "  un répertoire temporaire isolé en mode SIMULATION STRICT :"
+    echo "  aucune écriture disque, aucun formatage, aucune modification du système."
     echo ""
     echo -e "${BOLD}Options d'édition :${NC}"
-    echo -e "  ${GREEN}--edition, -e <nom>${NC} Spécifie la déclinaison à tester :"
-    echo -e "                       ${CYAN}home${NC}        : Arrera Blue Édition Home (Bleu GNOME - Thème Blanc)"
-    echo -e "                       ${CYAN}education${NC}   : Arrera Blue Édition Éducation (Turquoise GNOME - Thème Blanc)"
-    echo -e "                       ${CYAN}server${NC}      : Arrera Blue Édition Serveur (Black GNOME - Thème Blanc)"
-    echo -e "                       ${CYAN}enterprise${NC}  : Arrera Blue Édition Entreprise (Purple GNOME - Thème Blanc)"
-    echo -e "                       (défaut: ${CYAN}home${NC})"
+    echo -e "  ${GREEN}--edition, -e <nom>${NC}  Déclinaison à tester (si omis, un menu interactif s'affiche) :"
+    echo -e "                        ${CYAN}home${NC}       : Arrera Blue Édition Home"
+    echo -e "                        ${CYAN}education${NC}  : Arrera Blue Édition Éducation"
+    echo -e "                        ${CYAN}enterprise${NC} : Arrera Blue Édition Entreprise"
+    echo -e "                        ${CYAN}server${NC}     : Arrera Blue Édition Serveur"
     echo ""
     echo -e "${BOLD}Options d'exécution :${NC}"
-    echo -e "  ${GREEN}--dry-run, --demo${NC}    Mode simulation SÉCURISÉ (retire le formatage et copie disque)"
-    echo -e "  ${GREEN}--kiosk, -k${NC}          Force le lancement en session kiosque plein écran (Cage / Wayland)"
-    echo -e "  ${GREEN}--setup-only, -s${NC}     Installe les dépendances et déploie les fichiers sans lancer"
-    echo -e "  ${GREEN}--no-deps${NC}            Saute la vérification/installation des paquets DNF"
-    echo -e "  ${GREEN}--wifi, -w${NC}            Teste l'assistant graphique de connexion Wi-Fi"
+    echo -e "  ${GREEN}--finish, -f${NC}         Teste uniquement l'écran de fin (arrera-finish-dialog.py --demo)"
+    echo -e "  ${GREEN}--wifi, -w${NC}           Teste uniquement l'assistant Wi-Fi (arrera-wifi-setup.py --force)"
+    echo -e "  ${GREEN}--no-finish${NC}          Ne lance pas l'écran de fin simulé après Calamares"
+    echo -e "  ${GREEN}--kiosk, -k${NC}          Force le lancement dans Cage (Wayland plein écran)"
+    echo -e "  ${GREEN}--root${NC}               Exécute Calamares via sudo (utile pour lister les disques dans"
+    echo -e "                        l'écran partitionnement ; toutes les écritures restent neutralisées)"
+    echo -e "  ${GREEN}--no-deps${NC}            Ignore la vérification des paquets requis"
+    echo -e "  ${GREEN}--dry-run, --demo${NC}    (Actif par défaut, conservé par compatibilité)"
     echo -e "  ${GREEN}--help, -h${NC}           Affiche cette aide"
     echo ""
 }
 
-# Gestion des privilèges sudo/root
-SUDO=""
-if [ "$(id -u)" -ne 0 ]; then
-    if command -v sudo >/dev/null 2>&1; then
-        SUDO="sudo"
-    else
-        echo -e "${RED}Erreur : Ce script nécessite les privilèges root ou la commande sudo.${NC}"
-        exit 1
-    fi
-fi
-
-# Arguments par défaut
 FORCE_KIOSK=0
 SKIP_DEPS=0
-SETUP_ONLY=0
-DRY_RUN=0
-EDITION="home"
+USE_ROOT=0
+RUN_FINISH=1
+ONLY_FINISH=0
+ONLY_WIFI=0
+EDITION=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --edition|-e)
-            if [ -n "$2" ] && [[ ! "$2" =~ ^-- ]]; then
+            if [ -n "${2:-}" ] && [[ ! "$2" =~ ^- ]]; then
                 EDITION="$2"
                 shift 2
             else
-                echo -e "${RED}Erreur : L'option --edition requiert un argument (home, education, server, enterprise).${NC}"
+                echo -e "${RED}Erreur : --edition requiert un argument (home, education, enterprise, server).${NC}"
                 exit 1
             fi
             ;;
-        --dry-run|--demo)
-            DRY_RUN=1
+        --finish|-f)
+            ONLY_FINISH=1
+            shift
+            ;;
+        --wifi|-w)
+            ONLY_WIFI=1
+            shift
+            ;;
+        --no-finish)
+            RUN_FINISH=0
             shift
             ;;
         --kiosk|-k)
             FORCE_KIOSK=1
             shift
             ;;
-        --setup-only|-s)
-            SETUP_ONLY=1
+        --root)
+            USE_ROOT=1
             shift
             ;;
         --no-deps)
             SKIP_DEPS=1
             shift
             ;;
-        --wifi|-w)
-            echo -e "${CYAN}--> Test direct de l'assistant Wi-Fi Arrera...${NC}"
-            if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
-                if command -v cage >/dev/null 2>&1; then
-                    echo -e "${GREEN}Démarrage de Cage (Wayland) pour afficher l'interface graphique Wi-Fi...${NC}"
-                    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/0}"
-                    $SUDO mkdir -p "$XDG_RUNTIME_DIR" && $SUDO chmod 0700 "$XDG_RUNTIME_DIR"
-                    export XDG_SESSION_TYPE="wayland"
-                    export QT_QPA_PLATFORM="wayland"
-                    export GDK_BACKEND="wayland"
-                    export LIBGL_ALWAYS_SOFTWARE=1
-                    export WLR_LIBINPUT_NO_DEVICES=1
-                    export WLR_RENDERER=pixman
-                    $SUDO env \
-                        XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
-                        XDG_SESSION_TYPE="wayland" \
-                        GDK_BACKEND="wayland" \
-                        LIBGL_ALWAYS_SOFTWARE=1 \
-                        WLR_LIBINPUT_NO_DEVICES=1 \
-                        WLR_RENDERER=pixman \
-                        cage -s -- python3 "$SCRIPT_DIR/kiosk/arrera-wifi-setup.py" --force
-                    exit 0
-                fi
-            fi
-            python3 "$SCRIPT_DIR/kiosk/arrera-wifi-setup.py" --force
-            exit 0
+        --dry-run|--demo)
+            # Toujours actif dans debug.sh
+            shift
             ;;
         --help|-h)
             usage
@@ -134,7 +117,57 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# Normalisation du nom de l'édition
+# Menu interactif de sélection d'édition si --edition n'a pas été fourni
+select_edition_menu() {
+    echo ""
+    echo -e "${BOLD}Quelle édition souhaitez-vous tester ?${NC}"
+    echo -e "  ${GREEN}1)${NC} ${BLUE}${BOLD}Arrera Blue Édition Home${NC}        (Bleu)"
+    echo -e "  ${GREEN}2)${NC} ${CYAN}${BOLD}Arrera Blue Édition Éducation${NC}   (Turquoise)"
+    echo -e "  ${GREEN}3)${NC} ${MAGENTA}${BOLD}Arrera Blue Édition Entreprise${NC}  (Violet)"
+    echo -e "  ${GREEN}4)${NC} ${BOLD}Arrera Blue Édition Serveur${NC}     (Noir)"
+    echo -e "  ${YELLOW}0)${NC} Quitter"
+    echo ""
+
+    while true; do
+        read -r -p "Votre choix [1-4, 0 pour quitter] (défaut: 1) : " CHOICE || exit 0
+        case "${CHOICE:-1}" in
+            1)
+                EDITION="home"
+                break
+                ;;
+            2)
+                EDITION="education"
+                break
+                ;;
+            3)
+                EDITION="enterprise"
+                break
+                ;;
+            4)
+                EDITION="server"
+                break
+                ;;
+            0|q|Q)
+                echo -e "${YELLOW}Annulé.${NC}"
+                exit 0
+                ;;
+            *)
+                echo -e "${RED}Choix invalide '$CHOICE'. Entrez 1, 2, 3, 4 ou 0.${NC}"
+                ;;
+        esac
+    done
+}
+
+if [ -z "$EDITION" ] && [ "$ONLY_WIFI" -eq 0 ]; then
+    if [ -t 0 ]; then
+        select_edition_menu
+    else
+        EDITION="home"
+    fi
+fi
+
+# Normalisation de l'édition
+EDITION="${EDITION:-home}"
 case "$EDITION" in
     home|default)
         EDITION="home"
@@ -146,251 +179,269 @@ case "$EDITION" in
         EDITION_TITLE="Arrera Blue Édition Éducation 2026"
         SETTINGS_SRC="config/settings-education.conf"
         ;;
+    enterprise|ent|pro)
+        EDITION="enterprise"
+        EDITION_TITLE="Arrera Blue Édition Entreprise 2026"
+        SETTINGS_SRC="config/settings-enterprise.conf"
+        ;;
     server|srv)
         EDITION="server"
         EDITION_TITLE="Arrera Blue Édition Serveur 2026"
         SETTINGS_SRC="config/settings-server.conf"
         ;;
-    enterprise|pro)
-        EDITION="enterprise"
-        EDITION_TITLE="Arrera Blue Édition Entreprise 2026"
-        SETTINGS_SRC="config/settings-enterprise.conf"
-        ;;
     *)
-        echo -e "${RED}Édition inconnue : '$EDITION'. Choix possibles : home, education, server, enterprise${NC}"
+        echo -e "${RED}Édition inconnue : '$EDITION'. Choix possibles : home, education, enterprise, server${NC}"
         exit 1
         ;;
 esac
 
 echo -e "${MAGENTA}${BOLD}--> Déclinaison sélectionnée : ${EDITION_TITLE}${NC}"
+echo -e "${GREEN}${BOLD}--> Mode SIMULATION STRICT actif : aucune action possible sur le système.${NC}"
 
 # ==============================================================================
-# 1. Vérification et installation des dépendances système
+# Raccourcis directs (--finish / --wifi)
 # ==============================================================================
-if [ "$SKIP_DEPS" -eq 0 ]; then
-    echo -e "\n${CYAN}--> [1/3] Vérification des paquets requis pour Calamares & Arrera...${NC}"
-    
-    PKG_MGR=""
-    if command -v dnf5 >/dev/null 2>&1; then
-        PKG_MGR="dnf5"
-    elif command -v dnf >/dev/null 2>&1; then
-        PKG_MGR="dnf"
-    fi
-
-    REQUIRED_PKGS=(
-        calamares
-        cage
-        make
-        python3-pyyaml
-        abattis-cantarell-fonts
-        adwaita-cursor-theme
-        qt6-qtdeclarative
-    )
-
-    MISSING_PKGS=()
-    for PKG in "${REQUIRED_PKGS[@]}"; do
-        if ! rpm -q "$PKG" >/dev/null 2>&1; then
-            MISSING_PKGS+=("$PKG")
-        fi
-    done
-
-    if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
-        if [ -n "$PKG_MGR" ]; then
-            echo -e "${YELLOW}Installation des paquets manquants (${MISSING_PKGS[*]})...${NC}"
-            $SUDO "$PKG_MGR" install -y "${MISSING_PKGS[@]}"
-            echo -e "${GREEN}✓ Paquets installés avec succès.${NC}"
-        else
-            echo -e "${YELLOW}Avertissement : Gestionnaire DNF non trouvé. Assurez-vous que Calamares est installé.${NC}"
-        fi
+if [ "$ONLY_FINISH" -eq 1 ]; then
+    echo -e "\n${CYAN}--> Lancement direct de l'écran de fin (--demo)...${NC}"
+    if [ "$FORCE_KIOSK" -eq 1 ] && command -v cage >/dev/null 2>&1; then
+        cage -s -- python3 "$SCRIPT_DIR/kiosk/arrera-finish-dialog.py" --edition "$EDITION" --demo
     else
-        echo -e "${GREEN}✓ Toutes les dépendances sont déjà installées.${NC}"
+        python3 "$SCRIPT_DIR/kiosk/arrera-finish-dialog.py" --edition "$EDITION" --demo
     fi
-else
-    echo -e "\n${YELLOW}--> [1/3] Étape des dépendances ignorée (--no-deps).${NC}"
+    exit 0
 fi
 
-# ==============================================================================
-# 2. Déploiement local des brandings et configuration
-# ==============================================================================
-echo -e "\n${CYAN}--> [2/3] Déploiement des fichiers et activation de l'édition ${EDITION_TITLE}...${NC}"
-$SUDO make install
-
-# Activation du settings.conf propre à l'édition demandée
-if [ -f "$SETTINGS_SRC" ]; then
-    $SUDO cp "$SETTINGS_SRC" /etc/calamares/settings.conf
-    echo -e "${GREEN}✓ Fichier /etc/calamares/settings.conf configuré (branding: arrera-${EDITION}).${NC}"
-else
-    echo -e "${RED}Erreur: Fichier de configuration $SETTINGS_SRC introuvable.${NC}"
-    exit 1
-fi
-
-# Copie de sécurité explicite des fichiers QML vers /usr/share/calamares/branding/
-if [ -d "branding/arrera-${EDITION}" ]; then
-    $SUDO cp -f branding/arrera-${EDITION}/*.qml "/usr/share/calamares/branding/arrera-${EDITION}/" 2>/dev/null || true
-fi
-
-# Liens symboliques directs pour garantir l'accès au branding et à qml depuis /etc/calamares
-$SUDO rm -rf /etc/calamares/branding /etc/calamares/qml
-$SUDO ln -sfn /usr/share/calamares/branding /etc/calamares/branding
-$SUDO ln -sfn /usr/share/calamares/qml /etc/calamares/qml
-$SUDO mkdir -p /run/rootfsbase
-
-echo -e "${GREEN}✓ Fichiers et liens symboliques installés dans /etc/calamares et /usr/share/calamares.${NC}"
-
-if [ "$SETUP_ONLY" -eq 1 ]; then
-    echo -e "\n${GREEN}${BOLD}Configuration terminée avec succès (--setup-only).${NC}"
+if [ "$ONLY_WIFI" -eq 1 ]; then
+    echo -e "\n${CYAN}--> Test direct de l'assistant Wi-Fi Arrera...${NC}"
+    if [ "$FORCE_KIOSK" -eq 1 ] && command -v cage >/dev/null 2>&1; then
+        cage -s -- python3 "$SCRIPT_DIR/kiosk/arrera-wifi-setup.py" --force
+    else
+        python3 "$SCRIPT_DIR/kiosk/arrera-wifi-setup.py" --force
+    fi
     exit 0
 fi
 
 # ==============================================================================
-# 3. Gestion du mode Simulation (--dry-run)
+# 1. Vérification des dépendances (sans modifier le système automatiquement)
 # ==============================================================================
-restore_settings() {
-    if [ -f /etc/calamares/settings.conf.real_backup ]; then
-        echo -e "\n${CYAN}Restauration de la configuration d'origine...${NC}"
-        $SUDO mv -f /etc/calamares/settings.conf.real_backup /etc/calamares/settings.conf 2>/dev/null || true
+if [ "$SKIP_DEPS" -eq 0 ]; then
+    echo -e "\n${CYAN}--> [1/3] Vérification des outils nécessaires...${NC}"
+    MISSING_TOOLS=()
+    command -v calamares >/dev/null 2>&1 || MISSING_TOOLS+=("calamares")
+    command -v python3 >/dev/null 2>&1 || MISSING_TOOLS+=("python3")
+    if [ "$FORCE_KIOSK" -eq 1 ] || { [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; }; then
+        command -v cage >/dev/null 2>&1 || MISSING_TOOLS+=("cage")
     fi
-}
 
-if [ "$DRY_RUN" -eq 1 ]; then
-    echo -e "\n${GREEN}${BOLD}[MODE SIMULATION SÉCURISÉ ACTIVÉ]${NC}"
-    echo -e "${GREEN}Les modules de formatage et d'écriture disque réelle (partition, mount, unpackfs, bootloader) sont neutralisés.${NC}"
-    
-    $SUDO cp -f /etc/calamares/settings.conf /etc/calamares/settings.conf.real_backup
-    trap restore_settings EXIT INT TERM
-
-    $SUDO python3 -c "
-import yaml
-with open('/etc/calamares/settings.conf', 'r') as f:
-    data = yaml.safe_load(f)
-
-destructive = {'partition', 'mount', 'unpackfs', 'fstab', 'bootloader', 'shellprocess@postinstall', 'umount'}
-new_seq = []
-for entry in data.get('sequence', []):
-    if 'exec' in entry:
-        safe_jobs = [job for job in entry['exec'] if job not in destructive]
-        if safe_jobs:
-            new_seq.append({'exec': safe_jobs})
-    else:
-        new_seq.append(entry)
-
-data['sequence'] = new_seq
-with open('/etc/calamares/settings.conf', 'w') as f:
-    yaml.dump(data, f, default_flow_style=False)
-"
-    echo -e "${GREEN}✓ Configuration modifiée : aucun disque ne sera formaté.${NC}"
-else
-    echo -e "\n${YELLOW}${BOLD}[MODE D'INSTALLATION STANDARD]${NC}"
-    echo -e "${YELLOW}- Vous pouvez naviguer dans les écrans tant que vous ne validez pas le bouton 'Installer' sur le résumé.${NC}"
-    echo -e "${RED}- Si vous confirmez l'installation, le disque sélectionné sera formaté !${NC}"
-    echo -e "${CYAN}- Pour tester sans risque : ${BOLD}./debug.sh --edition ${EDITION} --dry-run${NC}\n"
+    if [ ${#MISSING_TOOLS[@]} -gt 0 ]; then
+        echo -e "${RED}Outils manquants : ${MISSING_TOOLS[*]}${NC}"
+        echo -e "${YELLOW}Pour ne pas modifier le système automatiquement, installez-les manuellement :${NC}"
+        echo -e "  ${BOLD}sudo dnf install -y ${MISSING_TOOLS[*]} qt6-qtdeclarative abattis-cantarell-fonts adwaita-cursor-theme${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✓ Dépendances prêtes.${NC}"
 fi
 
-# ==============================================================================
-# 4. Détection du type d'environnement (Console pure vs Bureau graphique)
-# ==============================================================================
 CALAMARES_BIN="$(command -v calamares || echo "/usr/bin/calamares")"
-
 if [ ! -x "$CALAMARES_BIN" ]; then
-    echo -e "${RED}Erreur critique: Binaire Calamares non trouvé ($CALAMARES_BIN).${NC}"
+    echo -e "${RED}Erreur : binaire Calamares introuvable ($CALAMARES_BIN).${NC}"
     exit 1
 fi
 
-# Nettoyage de l'ancien journal pour garantir un diagnostic fiable
-$SUDO rm -f /root/.cache/calamares/session.log "$HOME/.cache/calamares/session.log" 2>/dev/null || true
+if [ ! -f "$SCRIPT_DIR/$SETTINGS_SRC" ]; then
+    echo -e "${RED}Erreur : fichier $SETTINGS_SRC introuvable.${NC}"
+    exit 1
+fi
+
+# ==============================================================================
+# 2. Préparation d'un environnement Calamares temporaire et 100 % isolé
+# ==============================================================================
+echo -e "\n${CYAN}--> [2/3] Création de la configuration de simulation isolée (/tmp)...${NC}"
+
+TMP_DIR="$(mktemp -d /tmp/arrera-calamares-debug.XXXXXX)"
+cleanup() {
+    rm -rf "$TMP_DIR" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+mkdir -p "$TMP_DIR/modules" "$TMP_DIR/qml"
+cp -a "$SCRIPT_DIR/config/modules/." "$TMP_DIR/modules/"
+ln -sfn "$SCRIPT_DIR/branding" "$TMP_DIR/branding"
+
+# Module de simulation totalement inoffensif (dontChroot: true, aucun accès disque/OS)
+cat > "$TMP_DIR/modules/shellprocess-debugsim.conf" << 'EOF'
+# Module de simulation sécurisé pour debug.sh (aucune action sur le système)
+---
+dontChroot: true
+timeout: 30
+
+script:
+    - command: "echo '[DEBUG SAFE] 1/3 - Simulation du partitionnement (aucune écriture disque)...' && sleep 1"
+    - command: "echo '[DEBUG SAFE] 2/3 - Simulation de la copie du système...' && sleep 1"
+    - command: "echo '[DEBUG SAFE] 3/3 - Simulation de la finalisation...' && sleep 1"
+EOF
+
+# Génération d'un settings.conf sécurisé sans dépendre de PyYAML :
+#   - conserve toutes les pages 'show' et le branding de l'édition choisie
+#   - supprime TOUS les modules 'exec' réels et les remplace uniquement par shellprocess@debugsim
+#   - force dont-chroot: true et quit-at-end: true
+python3 - "$SCRIPT_DIR/$SETTINGS_SRC" "$TMP_DIR/settings.conf" << 'PYEOF'
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1]).read_text(encoding="utf-8")
+dst = Path(sys.argv[2])
+
+lines = src.splitlines()
+out = []
+i = 0
+in_instances = False
+added_debugsim = False
+
+while i < len(lines):
+    line = lines[i]
+    stripped = line.strip()
+
+    if stripped == "instances:":
+        in_instances = True
+        out.append(line)
+        out.append("  - id:       debugsim")
+        out.append("    module:   shellprocess")
+        out.append("    config:   shellprocess-debugsim.conf")
+        added_debugsim = True
+        i += 1
+        continue
+
+    # Remplacer tout le bloc '- exec:' par uniquement '- shellprocess@debugsim'
+    if stripped == "- exec:":
+        indent = line[: len(line) - len(line.lstrip())]
+        out.append(f"{indent}- exec:")
+        out.append(f"{indent}    - shellprocess@debugsim")
+        i += 1
+        while i < len(lines):
+            nxt = lines[i]
+            nxt_stripped = nxt.strip()
+            if nxt_stripped == "" or nxt_stripped.startswith("#"):
+                i += 1
+                continue
+            nxt_indent = len(nxt) - len(nxt.lstrip())
+            if nxt_indent <= len(indent):
+                break
+            i += 1
+        continue
+
+    if stripped.startswith("dont-chroot:"):
+        out.append("dont-chroot: true")
+        i += 1
+        continue
+
+    if stripped.startswith("quit-at-end:"):
+        out.append("quit-at-end: true")
+        i += 1
+        continue
+
+    out.append(line)
+    i += 1
+
+if not added_debugsim:
+    out.insert(0, "instances:\n  - id: debugsim\n    module: shellprocess\n    config: shellprocess-debugsim.conf")
+
+dst.write_text("\n".join(out) + "\n", encoding="utf-8")
+PYEOF
+
+echo -e "${GREEN}✓ Configuration isolée générée : $TMP_DIR/settings.conf${NC}"
+echo -e "${GREEN}✓ Tous les modules destructeurs (partition, mount, unpackfs, postinstall...) sont désactivés.${NC}"
+
+# ==============================================================================
+# 3. Lancement de la session de test (Calamares + écran de fin --demo)
+# ==============================================================================
+RUNNER_SCRIPT="$TMP_DIR/debug-session-runner.sh"
+cat > "$RUNNER_SCRIPT" << EOF
+#!/usr/bin/env bash
+set +e
+"$CALAMARES_BIN" -d -c "$TMP_DIR"
+RC=\$?
+if [ "\$RC" -eq 0 ] && [ "$RUN_FINISH" -eq 1 ]; then
+    python3 "$SCRIPT_DIR/kiosk/arrera-finish-dialog.py" --edition "$EDITION" --demo || true
+fi
+exit "\$RC"
+EOF
+chmod 0755 "$RUNNER_SCRIPT"
 
 HAS_DISPLAY=0
-if [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
     HAS_DISPLAY=1
 fi
 
+CMD_PREFIX=()
+if [ "$USE_ROOT" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then
+    if command -v sudo >/dev/null 2>&1; then
+        CMD_PREFIX=(sudo)
+        echo -e "${YELLOW}Option --root active : lancement via sudo (modules d'écriture toujours neutralisés).${NC}"
+    else
+        echo -e "${RED}Erreur : --root demandé mais sudo est introuvable.${NC}"
+        exit 1
+    fi
+fi
+
 if [ "$FORCE_KIOSK" -eq 1 ] || [ "$HAS_DISPLAY" -eq 0 ]; then
-    # ==========================================================================
-    # CAS A : Console pure / TTY (Lancement via Cage - Compositeur Wayland)
-    # ==========================================================================
-    echo -e "\n${CYAN}--> [3/3] Console pure détectée : démarrage du compositeur Wayland Kiosque (Cage)...${NC}"
-    
-    if ! command -v cage >/dev/null 2>&1; then
-        echo -e "${RED}Erreur : 'cage' n'est pas installé. Installation en cours via DNF...${NC}"
-        if [ -n "$PKG_MGR" ]; then
-            $SUDO "$PKG_MGR" install -y cage
-        fi
+    echo -e "\n${CYAN}--> [3/3] Lancement plein écran dans Cage (Wayland)...${NC}\n"
+    RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    [ "$USE_ROOT" -eq 1 ] && RUNTIME_DIR="/run/user/0"
+    if [ ${#CMD_PREFIX[@]} -gt 0 ]; then
+        "${CMD_PREFIX[@]}" mkdir -p "$RUNTIME_DIR"
+        "${CMD_PREFIX[@]}" chmod 0700 "$RUNTIME_DIR"
+    else
+        mkdir -p "$RUNTIME_DIR"
+        chmod 0700 "$RUNTIME_DIR"
     fi
 
-    # Variables d'environnement pour Cage et Qt sous Wayland en root
-    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/0}"
-    $SUDO mkdir -p "$XDG_RUNTIME_DIR"
-    $SUDO chmod 0700 "$XDG_RUNTIME_DIR"
-    export XDG_SESSION_TYPE="wayland"
-    export QT_QPA_PLATFORM="wayland"
-    export GDK_BACKEND="wayland"
-    export XDG_CURRENT_DESKTOP="GNOME"
-    export QT_QPA_PLATFORMTHEME="gnome"
-    export GTK_THEME="Adwaita"
-    export XCURSOR_THEME="Adwaita"
-    export XCURSOR_SIZE="24"
-    
-    # Compatibilité VM sans GPU matériel 3D (VirtualBox, QEMU, Proxmox)
-    export LIBGL_ALWAYS_SOFTWARE=1
-    export WLR_LIBINPUT_NO_DEVICES=1
-    export WLR_RENDERER=pixman
-
-    # Clavier AZERTY par défaut
-    export XKB_DEFAULT_LAYOUT="fr"
-    export XKB_DEFAULT_MODEL="pc105"
-
-    echo -e "${GREEN}Lancement plein écran de Calamares dans Cage (${EDITION_TITLE})...${NC}\n"
-    
     set +e
-    $SUDO env \
-        XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+    "${CMD_PREFIX[@]}" env \
+        XDG_RUNTIME_DIR="$RUNTIME_DIR" \
         XDG_SESSION_TYPE="wayland" \
-        QT_QPA_PLATFORM="wayland" \
-        GDK_BACKEND="wayland" \
+        QT_QPA_PLATFORM="wayland;xcb" \
+        GDK_BACKEND="wayland,x11" \
+        XDG_CURRENT_DESKTOP="GNOME" \
+        QT_QPA_PLATFORMTHEME="gnome" \
+        GTK_THEME="Adwaita" \
+        XCURSOR_THEME="Adwaita" \
+        XCURSOR_SIZE="24" \
         LIBGL_ALWAYS_SOFTWARE=1 \
         WLR_LIBINPUT_NO_DEVICES=1 \
         WLR_RENDERER=pixman \
         XKB_DEFAULT_LAYOUT="fr" \
         XKB_DEFAULT_MODEL="pc105" \
-        cage -s -- "$CALAMARES_BIN" -d -c /etc/calamares
-    
+        cage -s -- "$RUNNER_SCRIPT"
     EXIT_CODE=$?
     set -e
-
 else
-    # ==========================================================================
-    # CAS B : Bureau graphique existant (GNOME / X11 / Wayland)
-    # ==========================================================================
-    echo -e "\n${CYAN}--> [3/3] Démarrage de Calamares en mode fenêtré (-d)...${NC}"
-    echo -e "${BOLD}Configuration :${NC} /etc/calamares/settings.conf (${EDITION_TITLE})"
-    echo -e "${BOLD}Logs en direct :${NC}\n"
-    
-    if command -v xhost >/dev/null 2>&1; then
+    echo -e "\n${CYAN}--> [3/3] Démarrage de Calamares en mode fenêtré (-d, sans action OS)...${NC}"
+    echo -e "${BOLD}Configuration temporaire :${NC} $TMP_DIR/settings.conf (${EDITION_TITLE})\n"
+
+    if [ "$USE_ROOT" -eq 1 ] && command -v xhost >/dev/null 2>&1; then
         xhost +si:localuser:root >/dev/null 2>&1 || true
         xhost +local:root >/dev/null 2>&1 || true
     fi
 
     set +e
-    $SUDO env \
-        DISPLAY="$DISPLAY" \
-        WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+    "${CMD_PREFIX[@]}" env \
+        DISPLAY="${DISPLAY:-}" \
+        WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
         XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-        QT_QPA_PLATFORM="xcb" \
+        QT_QPA_PLATFORM="wayland;xcb" \
+        GDK_BACKEND="wayland,x11" \
         QT_QPA_PLATFORMTHEME="gnome" \
         GTK_THEME="Adwaita" \
         XCURSOR_THEME="Adwaita" \
-        "$CALAMARES_BIN" -d -c /etc/calamares
-    
+        "$RUNNER_SCRIPT"
     EXIT_CODE=$?
     set -e
 fi
 
-# ==============================================================================
-# Diagnostic de sortie
-# ==============================================================================
 if [ "$EXIT_CODE" -ne 0 ]; then
-    echo -e "\n${RED}${BOLD}Calamares s'est arrêté avec le code d'erreur : $EXIT_CODE${NC}"
-    for LOG_FILE in "/root/.cache/calamares/session.log" "$HOME/.cache/calamares/session.log"; do
+    echo -e "\n${RED}${BOLD}Calamares s'est arrêté avec le code : $EXIT_CODE${NC}"
+    for LOG_FILE in "$HOME/.cache/calamares/session.log" "/root/.cache/calamares/session.log"; do
         if [ -f "$LOG_FILE" ]; then
             echo -e "${YELLOW}--- Dernières lignes du journal ($LOG_FILE) : ---${NC}"
             tail -n 35 "$LOG_FILE"
@@ -401,4 +452,4 @@ if [ "$EXIT_CODE" -ne 0 ]; then
     exit "$EXIT_CODE"
 fi
 
-echo -e "\n${GREEN}Session Calamares terminée avec succès pour ${EDITION_TITLE}.${NC}"
+echo -e "\n${GREEN}Session de debug sécurisée terminée avec succès (${EDITION_TITLE}).${NC}"
