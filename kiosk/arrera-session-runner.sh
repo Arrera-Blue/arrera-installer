@@ -16,3 +16,14 @@ fi
 
 # 2. Lancement de l'installateur Calamares
 "$CALAMARES_BIN" -d -c /etc/calamares
+CALAMARES_RC=$?
+
+# 3. Écran graphique de fin d'installation (3 boutons + retrait du support style Ubuntu)
+if [ "$CALAMARES_RC" -eq 0 ]; then
+    PYTHON_BIN="$(command -v python3 || echo "/usr/bin/python3")"
+    if [ -x "/usr/bin/arrera-finish-dialog.py" ]; then
+        "$PYTHON_BIN" /usr/bin/arrera-finish-dialog.py || true
+    elif [ -f "$SCRIPT_DIR/arrera-finish-dialog.py" ]; then
+        "$PYTHON_BIN" "$SCRIPT_DIR/arrera-finish-dialog.py" || true
+    fi
+fi

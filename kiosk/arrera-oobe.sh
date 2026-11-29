@@ -164,11 +164,14 @@ systemctl daemon-reload 2>/dev/null || true
 if [ "$OOBE_MODE" = "gui" ]; then
     systemctl set-default graphical.target 2>/dev/null || ln -sf /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.target
     systemctl enable gdm 2>/dev/null || ln -sf /usr/lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
+    # Redémarrage systématique sur les éditions graphiques pour charger le nouveau noyau, Mesa, locale, hostname et Flatpak dès GDM
+    systemctl reboot || reboot
+    exit 0
 else
     systemctl set-default multi-user.target 2>/dev/null || ln -sf /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target
 fi
 
-# Redémarrage requis uniquement si un nouveau noyau CachyOS vient d'être installé
+# Redémarrage requis sur Serveur si un nouveau noyau CachyOS vient d'être installé
 NEEDS_REBOOT=0
 if [ -f /etc/systemd/system/arrera-cleanup-fedora-kernel.service ] || compgen -G "/boot/vmlinuz-*cachyos*" >/dev/null 2>&1; then
     case "$(uname -r)" in
@@ -182,10 +185,6 @@ if [ "$NEEDS_REBOOT" -eq 1 ]; then
     exit 0
 fi
 
-# Bascule immédiate sans redémarrage : GDM sur Desktop, getty@tty1 sur Serveur
-if [ "$OOBE_MODE" = "gui" ]; then
-    systemctl --no-block isolate graphical.target 2>/dev/null || systemctl --no-block start gdm.service 2>/dev/null || true
-else
-    systemctl --no-block start getty@tty1.service 2>/dev/null || true
-fi
+# Bascule immédiate sur getty@tty1 pour l'édition Serveur
+systemctl --no-block start getty@tty1.service 2>/dev/null || true
 exit 0
