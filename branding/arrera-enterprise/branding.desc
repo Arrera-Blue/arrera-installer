@@ -18,13 +18,13 @@ navigation: widget
 
 ### STRINGS, IMAGES AND COLORS
 strings:
-    productName:         "Arrera Blue Édition Entreprise"
+    productName:         "Blue OS Entreprise"
     version:             "2026"
     shortVersion:        "2026"
-    shortProductName:    "Arrera Blue Entreprise"
-    versionedName:       "Arrera Blue Édition Entreprise 2026"
-    shortVersionedName:  "Arrera Blue Entreprise 2026"
-    bootloaderEntryName: "Arrera Blue Edition Entreprise"
+    shortProductName:    "Blue OS Entreprise"
+    versionedName:       "<br>Blue OS Entreprise 2026</h1><!--"
+    shortVersionedName:  "Blue OS Entreprise 2026"
+    bootloaderEntryName: "Blue OS Entreprise"
     productUrl:          "https://github.com/Arrera-Software"
     supportUrl:          "https://github.com/Arrera-Software"
     knownIssuesUrl:      "https://github.com/Arrera-Software"

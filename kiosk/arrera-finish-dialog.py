@@ -19,31 +19,31 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 
 EDITIONS = {
     "arrera-home": {
-        "name": "Arrera Blue Édition Home",
+        "name": "Blue OS Home 2026",
         "accent": "#3584e4",
         "accent_hover": "#1c71d8",
         "branding_dir": "arrera-home",
     },
     "arrera-education": {
-        "name": "Arrera Blue Édition Éducation",
+        "name": "Blue OS Education 2026",
         "accent": "#21a48c",
         "accent_hover": "#188571",
         "branding_dir": "arrera-education",
     },
     "arrera-enterprise": {
-        "name": "Arrera Blue Édition Entreprise",
+        "name": "Blue OS Entreprise 2026",
         "accent": "#9141ac",
         "accent_hover": "#773390",
         "branding_dir": "arrera-enterprise",
     },
     "arrera-server": {
-        "name": "Arrera Blue Édition Serveur",
+        "name": "Blue OS Server 2026",
         "accent": "#303030",
         "accent_hover": "#1a1a1a",
         "branding_dir": "arrera-server",
     },
     "arrera": {
-        "name": "Arrera Blue",
+        "name": "Blue OS 2026",
         "accent": "#3584e4",
         "accent_hover": "#1c71d8",
         "branding_dir": "arrera",

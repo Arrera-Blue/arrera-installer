@@ -18,13 +18,13 @@ navigation: widget
 
 ### STRINGS, IMAGES AND COLORS
 strings:
-    productName:         "Arrera Blue Édition Éducation"
+    productName:         "Blue OS Education"
     version:             "2026"
     shortVersion:        "2026"
-    shortProductName:    "Arrera Blue Éducation"
-    versionedName:       "Arrera Blue Édition Éducation 2026"
-    shortVersionedName:  "Arrera Blue Éducation 2026"
-    bootloaderEntryName: "Arrera Blue Edition Education"
+    shortProductName:    "Blue OS Education"
+    versionedName:       "<br>Blue OS Education 2026</h1><!--"
+    shortVersionedName:  "Blue OS Education 2026"
+    bootloaderEntryName: "Blue OS Education"
     productUrl:          "https://github.com/Arrera-Software"
     supportUrl:          "https://github.com/Arrera-Software"
     knownIssuesUrl:      "https://github.com/Arrera-Software"

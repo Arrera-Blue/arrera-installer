@@ -18,13 +18,13 @@ navigation: widget
 
 ### STRINGS, IMAGES AND COLORS
 strings:
-    productName:         "Arrera Blue Édition Serveur"
+    productName:         "Blue OS Server"
     version:             "2026"
     shortVersion:        "2026"
-    shortProductName:    "Arrera Blue Serveur"
-    versionedName:       "Arrera Blue Édition Serveur 2026"
-    shortVersionedName:  "Arrera Blue Serveur 2026"
-    bootloaderEntryName: "Arrera Blue Edition Serveur"
+    shortProductName:    "Blue OS Server"
+    versionedName:       "<br>Blue OS Server 2026</h1><!--"
+    shortVersionedName:  "Blue OS Server 2026"
+    bootloaderEntryName: "Blue OS Server"
     productUrl:          "https://github.com/Arrera-Software"
     supportUrl:          "https://github.com/Arrera-Software"
     knownIssuesUrl:      "https://github.com/Arrera-Software"
