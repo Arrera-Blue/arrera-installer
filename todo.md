@@ -46,8 +46,7 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
        1. **« Redémarrer sur le nouveau système »** (bouton principal coloré selon l'édition) -> passe à la **Vue 2 (Retrait du média à la Ubuntu)**.
        2. **« Éteindre le système »** -> passe à la **Vue 2** en mode extinction (`poweroff`).
        3. **« Ouvrir le terminal »** ->
-          - Si un émulateur de terminal graphique est présent sur le Live (`ptyxis`, `kgx`, `gnome-terminal`, `xfce4-terminal`, `xterm`), le lance par-dessus la fenêtre (et revient à la fenêtre de fin dès que le terminal est fermé).
-          - Sinon (ex: ISO Serveur minimale sans terminal GUI), intègre un terminal / invite de commande interactive directement dans une vue dédiée de la fenêtre GTK avec un bouton *« Retour »* pour revenir aux boutons *Redémarrer / Éteindre*.
+          - Écrit `shell` dans `/run/arrera-power-action` et ferme la fenêtre graphique (`exit 0`), ce qui quitte proprement `cage` et ouvre directement l'invite de commande interactive (`/bin/bash`) sur le **TTY (`/dev/tty1`)** sur toutes les éditions.
   3. **Vue 2 — Écran « Retirez le support d'installation » (style Ubuntu)** :
      - Tente de déverrouiller/éjecter automatiquement le lecteur CD/ISO Live (`eject /dev/sr0 2>/dev/null || true`).
      - Affiche au centre :
@@ -60,7 +59,10 @@ Ce document détaille les modifications à apporter dans `arrera-installer` pour
 - **Fichier** : [kiosk/arrera-session-runner.sh](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/kiosk/arrera-session-runner.sh)
   - Après `"$CALAMARES_BIN" -d -c /etc/calamares`, lancer `/usr/bin/arrera-finish-dialog.py` tant que l'on est dans `cage`.
 - **Fichier** : [kiosk/arrera-installer-kiosk.sh](file:///Users/baptistep/Documents/arrera-blue/arrera-installer/kiosk/arrera-installer-kiosk.sh)
-  - Si `/run/arrera-power-action` contient `reboot` ou `poweroff`, exécuter directement `systemctl reboot` / `systemctl poweroff` en sortie de `cage` sans afficher l'ancien menu texte `on_exit_prompt` sur `tty1`.
+  - En sortie de `cage`, lire `/run/arrera-power-action` :
+    - `reboot` -> exécuter directement `systemctl reboot || reboot`
+    - `poweroff` -> exécuter directement `systemctl poweroff || poweroff`
+    - `shell` -> restaurer le curseur sur `/dev/tty1` (`setterm -cursor on`, `clear`) et lancer directement `exec /bin/bash` sur le TTY (sans afficher l'ancien menu texte `on_exit_prompt`).
 
 ---
 
