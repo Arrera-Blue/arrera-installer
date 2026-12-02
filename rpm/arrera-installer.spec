@@ -1,6 +1,6 @@
 Name:           arrera-installer
 Version:        2026.beta.1
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        Configuration Calamares et session kiosque pour Arrera Linux
 Summary(en):    Calamares installer configuration and kiosk session for Arrera Linux
 
@@ -179,6 +179,9 @@ cp -f %{_sysconfdir}/calamares/settings-enterprise.conf %{_sysconfdir}/calamares
 %{_datadir}/calamares/branding/arrera-enterprise/
 
 %changelog
+* Wed Dec 02 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-26
+- Export ARRERA_OOBE_MANAGED=1 and enable graphical.target + gdm before disabling arrera-oobe.service and rebooting in arrera-oobe.sh
+
 * Wed Dec 02 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-25
 - Restore finished view step alongside quit-at-end: true so Calamares exits cleanly at 100% and hands over to arrera-finish-dialog.py
 - Add config/modules/finished.conf with restartNowEnabled: false to prevent Calamares-side reboot

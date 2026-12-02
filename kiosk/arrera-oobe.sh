@@ -139,6 +139,8 @@ run_oobe_session() {
 clear >/dev/tty1 2>/dev/null || true
 plymouth quit 2>/dev/null || true
 
+export ARRERA_OOBE_MANAGED=1
+
 set +e
 run_oobe_session
 OOBE_RC=$?
@@ -152,6 +154,15 @@ if [ "$OOBE_RC" -ne 0 ] || [ -z "$CREATED_USER" ]; then
     exit 0
 fi
 
+# Configuration de la cible finale AVANT de supprimer le service OOBE
+# (garantit que graphical.target et GDM sont toujours activés avant tout reboot)
+if [ "$OOBE_MODE" = "gui" ]; then
+    systemctl set-default graphical.target 2>/dev/null || ln -sf /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.target
+    systemctl enable gdm 2>/dev/null || ln -sf /usr/lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
+else
+    systemctl set-default multi-user.target 2>/dev/null || ln -sf /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target
+fi
+
 # Nettoyage définitif du service OOBE de premier démarrage
 systemctl disable arrera-oobe.service 2>/dev/null || true
 rm -f /etc/systemd/system/arrera-oobe.service
@@ -160,15 +171,11 @@ rm -f /etc/arrera-oobe-edition
 rm -f /usr/local/bin/arrera-oobe.sh
 systemctl daemon-reload 2>/dev/null || true
 
-# Configuration de la cible finale selon le mode (Desktop vs Serveur)
 if [ "$OOBE_MODE" = "gui" ]; then
-    systemctl set-default graphical.target 2>/dev/null || ln -sf /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.target
-    systemctl enable gdm 2>/dev/null || ln -sf /usr/lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
     # Redémarrage systématique sur les éditions graphiques pour charger le nouveau noyau, Mesa, locale, hostname et Flatpak dès GDM
+    sync
     systemctl reboot || reboot
     exit 0
-else
-    systemctl set-default multi-user.target 2>/dev/null || ln -sf /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target
 fi
 
 # Redémarrage requis sur Serveur si un nouveau noyau CachyOS vient d'être installé
