@@ -1,6 +1,6 @@
 Name:           arrera-installer
 Version:        2026.beta.1
-Release:        24%{?dist}
+Release:        25%{?dist}
 Summary:        Configuration Calamares et session kiosque pour Arrera Linux
 Summary(en):    Calamares installer configuration and kiosk session for Arrera Linux
 
@@ -179,6 +179,10 @@ cp -f %{_sysconfdir}/calamares/settings-enterprise.conf %{_sysconfdir}/calamares
 %{_datadir}/calamares/branding/arrera-enterprise/
 
 %changelog
+* Wed Dec 02 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-25
+- Restore finished view step alongside quit-at-end: true so Calamares exits cleanly at 100% and hands over to arrera-finish-dialog.py
+- Add config/modules/finished.conf with restartNowEnabled: false to prevent Calamares-side reboot
+
 * Sun Nov 29 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-24
 - Disable native Calamares finished page and set quit-at-end: true on all editions
 - Add graphical post-install finish screen (arrera-finish-dialog.py) with Reboot, Poweroff, Terminal and Ubuntu-style media removal view
