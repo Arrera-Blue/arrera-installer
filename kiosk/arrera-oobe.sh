@@ -178,20 +178,6 @@ if [ "$OOBE_MODE" = "gui" ]; then
     exit 0
 fi
 
-# Redémarrage requis sur Serveur si un nouveau noyau CachyOS vient d'être installé
-NEEDS_REBOOT=0
-if [ -f /etc/systemd/system/arrera-cleanup-fedora-kernel.service ] || compgen -G "/boot/vmlinuz-*cachyos*" >/dev/null 2>&1; then
-    case "$(uname -r)" in
-        *cachyos*) ;;
-        *) NEEDS_REBOOT=1 ;;
-    esac
-fi
-
-if [ "$NEEDS_REBOOT" -eq 1 ]; then
-    systemctl reboot || reboot
-    exit 0
-fi
-
 # Bascule immédiate sur getty@tty1 pour l'édition Serveur
 systemctl --no-block start getty@tty1.service 2>/dev/null || true
 exit 0
