@@ -1,6 +1,6 @@
 Name:           arrera-installer
 Version:        2026.beta.1
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Configuration Calamares et session kiosque pour Arrera Linux
 Summary(en):    Calamares installer configuration and kiosk session for Arrera Linux
 
@@ -36,8 +36,7 @@ Suggests:       openbox
 %description
 Ce paquet fournit le moteur et les scripts communs de Calamares pour Arrera Linux,
 incluant :
-- Le pipeline d'installation adapté à Fedora (x86_64 et aarch64)
-- La gestion des utilisateurs (appartenance automatique au groupe wheel)
+- Le pipeline d'installation 100 % hors ligne adapté à Fedora (x86_64 et aarch64)
 - L'amorçage hybride : GRUB2 + Shim (Secure Boot officiel x86_64) et systemd-boot (aarch64)
 - Le script post-installation de finalisation et nettoyage
 - La session kiosque légère (cage/Wayland) pour média Live
@@ -45,8 +44,7 @@ incluant :
 %description -l en
 This package provides common Calamares engine and scripts for Arrera Linux,
 including:
-- Optimized Fedora installation pipeline (x86_64 and aarch64)
-- User account management (automatic wheel group membership)
+- Optimized 100% offline Fedora installation pipeline (x86_64 and aarch64)
 - Hybrid bootloader: GRUB2 + Shim (Microsoft Secure Boot on x86_64) and systemd-boot (aarch64)
 - Post-install finalization and cleanup script
 - Lightweight kiosk session (cage/Wayland) for Live media
@@ -157,9 +155,6 @@ cp -f %{_sysconfdir}/calamares/settings-enterprise.conf %{_sysconfdir}/calamares
 %{_datadir}/calamares/branding/arrera/
 %{_bindir}/arrera-installer-kiosk.sh
 %{_bindir}/arrera-postinstall.sh
-%{_bindir}/arrera-wifi-setup.sh
-%{_bindir}/arrera-wifi-setup.py
-%{_bindir}/arrera-finish-dialog.py
 %{_bindir}/arrera-session-runner.sh
 %{_bindir}/arrera-oobe.sh
 %{_unitdir}/arrera-kiosk.service
@@ -179,6 +174,9 @@ cp -f %{_sysconfdir}/calamares/settings-enterprise.conf %{_sysconfdir}/calamares
 %{_datadir}/calamares/branding/arrera-enterprise/
 
 %changelog
+* Thu Dec 03 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-27
+- Make Calamares installer 100% offline and native: remove internet checks, remove Python GTK dialogs (arrera-wifi-setup.* and arrera-finish-dialog.py), restore native Calamares finished page with restartNowChecked: true (uncheck to fall back to TTY menu)
+
 * Wed Dec 02 2026 Baptiste P <contact@arrera-software.org> - 2026.beta.1-26
 - Export ARRERA_OOBE_MANAGED=1 and enable graphical.target + gdm before disabling arrera-oobe.service and rebooting in arrera-oobe.sh
 

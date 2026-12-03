@@ -142,39 +142,10 @@ on_exit_prompt() {
     esac
 }
 
-# Gestion de sortie : exécute directement l'action demandée par l'écran graphique de fin
-handle_exit() {
-    if [ -f /run/arrera-power-action ]; then
-        local action
-        action="$(tr -d '[:space:]' < /run/arrera-power-action 2>/dev/null || true)"
-        rm -f /run/arrera-power-action 2>/dev/null || true
-        case "$action" in
-            reboot)
-                systemctl reboot || reboot
-                exit 0
-                ;;
-            poweroff)
-                systemctl poweroff || poweroff
-                exit 0
-                ;;
-            shell)
-                exec 0</dev/tty1 1>/dev/tty1 2>&1 || true
-                setterm -cursor on >/dev/tty1 2>/dev/null || true
-                clear >/dev/tty1 2>/dev/null || true
-                exec /bin/bash
-                ;;
-        esac
-    fi
-    on_exit_prompt
-}
-
-# Nettoyer toute action d'alimentation résiduelle avant de démarrer la session
-rm -f /run/arrera-power-action 2>/dev/null || true
-
 # Quitter Plymouth juste avant de démarrer le compositeur graphique
 plymouth quit 2>/dev/null || true
 
-# Définition du lanceur de session (Wi-Fi + Calamares + écran de fin)
+# Définition du lanceur de session (Calamares)
 SESSION_RUNNER="/usr/bin/arrera-session-runner.sh"
 if [ ! -x "$SESSION_RUNNER" ]; then
     SESSION_RUNNER="$SCRIPT_DIR/arrera-session-runner.sh"
@@ -184,14 +155,14 @@ fi
 # 1. Exécution avec Cage (Compositeur Wayland Kiosque plein écran)
 if command -v cage >/dev/null 2>&1; then
     cage -s -- "$SESSION_RUNNER" || true
-    handle_exit
+    on_exit_prompt
     exit 0
 fi
 
 # 2. Fallback avec Sway si présent
 if command -v sway >/dev/null 2>&1; then
     sway --config /dev/null -c "$SESSION_RUNNER" || true
-    handle_exit
+    on_exit_prompt
     exit 0
 fi
 
@@ -199,11 +170,11 @@ fi
 if command -v xinit >/dev/null 2>&1; then
     export DISPLAY="${DISPLAY:-:0}"
     xinit "$SESSION_RUNNER" -- :0 vt1 || true
-    handle_exit
+    on_exit_prompt
     exit 0
 fi
 
 # 4. Lancement direct (si un serveur graphique tourne déjà)
 "$SESSION_RUNNER" || true
-handle_exit
+on_exit_prompt
 exit 0

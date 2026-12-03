@@ -7,7 +7,7 @@
 #   - Neutralise TOUS les modules d'exécution système/disque (partition, mount,
 #     unpackfs, fstab, bootloader, localecfg, services-systemd, postinstall, umount)
 #   - Remplace l'étape d'installation par une simulation inoffensive (echo + sleep)
-#   - Lance l'écran de fin (arrera-finish-dialog.py) en mode --demo (aucun reboot/poweroff)
+#   - Neutralise restartNowCommand dans finished.conf (aucun redémarrage réel possible)
 #   - S'exécute sans privilèges root par défaut (option --root uniquement si besoin
 #     d'afficher la liste des disques dans l'écran de partitionnement, toujours sans écriture)
 # ==============================================================================
@@ -34,9 +34,9 @@ usage() {
     echo -e "${BOLD}Usage:${NC} $0 [OPTIONS]"
     echo ""
     echo -e "${BOLD}Description:${NC}"
-    echo "  Lance l'installateur Calamares (puis l'écran graphique de fin) depuis"
-    echo "  un répertoire temporaire isolé en mode SIMULATION STRICT :"
-    echo "  aucune écriture disque, aucun formatage, aucune modification du système."
+    echo "  Lance l'installateur Calamares depuis un répertoire temporaire isolé en"
+    echo "  mode SIMULATION STRICT : aucune écriture disque, aucun formatage,"
+    echo "  aucun redémarrage ni modification du système."
     echo ""
     echo -e "${BOLD}Options d'édition :${NC}"
     echo -e "  ${GREEN}--edition, -e <nom>${NC}  Déclinaison à tester (si omis, un menu interactif s'affiche) :"
@@ -46,9 +46,6 @@ usage() {
     echo -e "                        ${CYAN}server${NC}     : Arrera Blue Édition Serveur"
     echo ""
     echo -e "${BOLD}Options d'exécution :${NC}"
-    echo -e "  ${GREEN}--finish, -f${NC}         Teste uniquement l'écran de fin (arrera-finish-dialog.py --demo)"
-    echo -e "  ${GREEN}--wifi, -w${NC}           Teste uniquement l'assistant Wi-Fi (arrera-wifi-setup.py --force)"
-    echo -e "  ${GREEN}--no-finish${NC}          Ne lance pas l'écran de fin simulé après Calamares"
     echo -e "  ${GREEN}--kiosk, -k${NC}          Force le lancement dans Cage (Wayland plein écran)"
     echo -e "  ${GREEN}--root${NC}               Exécute Calamares via sudo (utile pour lister les disques dans"
     echo -e "                        l'écran partitionnement ; toutes les écritures restent neutralisées)"
@@ -61,9 +58,6 @@ usage() {
 FORCE_KIOSK=0
 SKIP_DEPS=0
 USE_ROOT=0
-RUN_FINISH=1
-ONLY_FINISH=0
-ONLY_WIFI=0
 EDITION=""
 
 while [ $# -gt 0 ]; do
@@ -76,18 +70,6 @@ while [ $# -gt 0 ]; do
                 echo -e "${RED}Erreur : --edition requiert un argument (home, education, enterprise, server).${NC}"
                 exit 1
             fi
-            ;;
-        --finish|-f)
-            ONLY_FINISH=1
-            shift
-            ;;
-        --wifi|-w)
-            ONLY_WIFI=1
-            shift
-            ;;
-        --no-finish)
-            RUN_FINISH=0
-            shift
             ;;
         --kiosk|-k)
             FORCE_KIOSK=1
@@ -158,7 +140,7 @@ select_edition_menu() {
     done
 }
 
-if [ -z "$EDITION" ] && [ "$ONLY_WIFI" -eq 0 ]; then
+if [ -z "$EDITION" ]; then
     if [ -t 0 ]; then
         select_edition_menu
     else
@@ -197,29 +179,6 @@ esac
 
 echo -e "${MAGENTA}${BOLD}--> Déclinaison sélectionnée : ${EDITION_TITLE}${NC}"
 echo -e "${GREEN}${BOLD}--> Mode SIMULATION STRICT actif : aucune action possible sur le système.${NC}"
-
-# ==============================================================================
-# Raccourcis directs (--finish / --wifi)
-# ==============================================================================
-if [ "$ONLY_FINISH" -eq 1 ]; then
-    echo -e "\n${CYAN}--> Lancement direct de l'écran de fin (--demo)...${NC}"
-    if [ "$FORCE_KIOSK" -eq 1 ] && command -v cage >/dev/null 2>&1; then
-        cage -s -- python3 "$SCRIPT_DIR/kiosk/arrera-finish-dialog.py" --edition "$EDITION" --demo
-    else
-        python3 "$SCRIPT_DIR/kiosk/arrera-finish-dialog.py" --edition "$EDITION" --demo
-    fi
-    exit 0
-fi
-
-if [ "$ONLY_WIFI" -eq 1 ]; then
-    echo -e "\n${CYAN}--> Test direct de l'assistant Wi-Fi Arrera...${NC}"
-    if [ "$FORCE_KIOSK" -eq 1 ] && command -v cage >/dev/null 2>&1; then
-        cage -s -- python3 "$SCRIPT_DIR/kiosk/arrera-wifi-setup.py" --force
-    else
-        python3 "$SCRIPT_DIR/kiosk/arrera-wifi-setup.py" --force
-    fi
-    exit 0
-fi
 
 # ==============================================================================
 # 1. Vérification des dépendances (sans modifier le système automatiquement)
@@ -281,10 +240,19 @@ script:
     - command: "echo '[DEBUG SAFE] 3/3 - Simulation de la finalisation...' && sleep 1"
 EOF
 
+# Neutralisation de finished.conf en mode debug : empêche tout redémarrage réel au clic sur "Terminé"
+cat > "$TMP_DIR/modules/finished.conf" << 'EOF'
+# Module finished sécurisé pour debug.sh (aucun redémarrage réel)
+---
+restartNowEnabled: true
+restartNowChecked: true
+restartNowCommand: "echo '[DEBUG SAFE] Redémarrage simulé (aucune action système).'"
+EOF
+
 # Génération d'un settings.conf sécurisé sans dépendre de PyYAML :
 #   - conserve toutes les pages 'show' et le branding de l'édition choisie
 #   - supprime TOUS les modules 'exec' réels et les remplace uniquement par shellprocess@debugsim
-#   - force dont-chroot: true et quit-at-end: true
+#   - force dont-chroot: true et quit-at-end: false (affiche la page native 'finished')
 python3 - "$SCRIPT_DIR/$SETTINGS_SRC" "$TMP_DIR/settings.conf" << 'PYEOF'
 import sys
 from pathlib import Path
@@ -336,7 +304,7 @@ while i < len(lines):
         continue
 
     if stripped.startswith("quit-at-end:"):
-        out.append("quit-at-end: true")
+        out.append("quit-at-end: false")
         i += 1
         continue
 
@@ -353,18 +321,13 @@ echo -e "${GREEN}✓ Configuration isolée générée : $TMP_DIR/settings.conf${
 echo -e "${GREEN}✓ Tous les modules destructeurs (partition, mount, unpackfs, postinstall...) sont désactivés.${NC}"
 
 # ==============================================================================
-# 3. Lancement de la session de test (Calamares + écran de fin --demo)
+# 3. Lancement de la session de test (Calamares en mode simulation)
 # ==============================================================================
 RUNNER_SCRIPT="$TMP_DIR/debug-session-runner.sh"
 cat > "$RUNNER_SCRIPT" << EOF
 #!/usr/bin/env bash
 set +e
-"$CALAMARES_BIN" -d -c "$TMP_DIR"
-RC=\$?
-if [ "\$RC" -eq 0 ] && [ "$RUN_FINISH" -eq 1 ]; then
-    python3 "$SCRIPT_DIR/kiosk/arrera-finish-dialog.py" --edition "$EDITION" --demo || true
-fi
-exit "\$RC"
+exec "$CALAMARES_BIN" -d -c "$TMP_DIR"
 EOF
 chmod 0755 "$RUNNER_SCRIPT"
 
